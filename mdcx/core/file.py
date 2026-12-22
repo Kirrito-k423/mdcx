@@ -108,8 +108,7 @@ async def move_movie(other: OtherInfo, file_info: FileInfo, file_path: Path, fil
         raw = file_path
         # 自身是软链接时，获取真实路径
         file_path = file_path.resolve()
-        # 删除目标路径存在的文件，否则会创建失败，
-        await delete_file_async(file_new_path)
+        # 创建链接时若目标已出现，保持原有文件，让操作失败并报告冲突。
         try:
             await aiofiles.os.symlink(file_path, file_new_path)
             file_info.file_path = file_new_path
@@ -129,7 +128,6 @@ async def move_movie(other: OtherInfo, file_info: FileInfo, file_path: Path, fil
     # 硬链接模式开时，创建硬链接
     elif manager.config.soft_link == 2:
         try:
-            await delete_file_async(file_new_path)
             await aiofiles.os.link(file_path, file_new_path)
             file_info.file_path = file_new_path
             LogBuffer.log().write(f"\n 🍀 硬链接! \n    HadrLink file: {file_new_path} \n    Source file: {file_path}")

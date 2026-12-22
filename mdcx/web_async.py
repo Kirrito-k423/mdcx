@@ -90,6 +90,7 @@ class AsyncWebClient:
         timeout: httpx.Timeout | None = None,
         stream: bool = False,
         allow_redirects: bool = True,
+        retry_rate_limit: bool = True,
     ) -> tuple[Response | None, str]:
         """
         执行请求的通用方法
@@ -133,12 +134,12 @@ class AsyncWebClient:
                         error_msg = f"HTTP {resp.status_code}"
                         retry = resp.status_code in (
                             408,  # Request Timeout
-                            429,  # Too Many Requests
                             500,  # Internal Server Error
                             502,  # Bad Gateway
                             503,  # Service Unavailable
                             504,  # Gateway Timeout
                         )
+                        retry = retry or (resp.status_code == 429 and retry_rate_limit)
                     else:
                         self.log_fn(f"✅ {method} {url} 成功")
                         return resp, ""
@@ -153,6 +154,7 @@ class AsyncWebClient:
                     retry = e.code in {
                         CurlECode.COULDNT_RESOLVE_HOST,
                         CurlECode.COULDNT_CONNECT,
+                        CurlECode.PARTIAL_FILE,
                         CurlECode.OPERATION_TIMEDOUT,
                         CurlECode.GOT_NOTHING,
                         CurlECode.SEND_ERROR,
@@ -180,9 +182,12 @@ class AsyncWebClient:
         cookies: dict[str, str] | None = None,
         encoding: str = "utf-8",
         use_proxy: bool = True,
+        retry_rate_limit: bool = True,
     ) -> tuple[str | None, str]:
         """请求文本内容"""
-        resp, error = await self.request("GET", url, headers=headers, cookies=cookies, use_proxy=use_proxy)
+        resp, error = await self.request(
+            "GET", url, headers=headers, cookies=cookies, use_proxy=use_proxy, retry_rate_limit=retry_rate_limit
+        )
         if resp is None:
             return None, error
         try:

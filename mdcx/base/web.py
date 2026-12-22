@@ -280,7 +280,8 @@ async def _get_pic_by_google(pic_url):
     google_keyword = manager.computed.google_keyword
     req_url = f"https://www.google.com/searchbyimage?sbisrc=2&image_url={pic_url}"
     # req_url = f'https://lens.google.com/uploadbyurl?url={pic_url}&hl=zh-CN&re=df&ep=gisbubu'
-    response, error = await manager.computed.async_client.get_text(req_url)
+    # Image search is optional; stop retrying when Google rate limits it.
+    response, error = await manager.computed.async_client.get_text(req_url, retry_rate_limit=False)
     big_pic = True
     if response is None:
         return "", (0, 0), False
@@ -291,7 +292,7 @@ async def _get_pic_by_google(pic_url):
         big_pic = False
     if url_list:
         req_url = "https://www.google.com" + url_list[0].replace("amp;", "")
-        response, error = await manager.computed.async_client.get_text(req_url)
+        response, error = await manager.computed.async_client.get_text(req_url, retry_rate_limit=False)
     if response is None:
         return "", (0, 0), False
     url_list = re.findall(r'\["(http[^"]+)",(\d{3,4}),(\d{3,4})\],[^[]', response)
